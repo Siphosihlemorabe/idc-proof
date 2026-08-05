@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Signed{% endblock %}
+{% block content %}
+<div style="text-align:center;padding-top:40px">
+  <p class="big-check">[&check;]</p>
+  {% if already %}
+  <h1>You've already signed this one</h1>
+  <p class="lede">{{ student_name }} is on the list for {{ session.tutor_name }}'s session. Nothing else to do.</p>
+  {% else %}
+  <h1>Signed, {{ student_name.split(' ')[0] }}</h1>
+  {% if role|default('student') == 'peer_tutor' %}
+  <p class="lede">Recorded as a peer tutor on {{ session.tutor_name }}'s workshop. It'll appear on your own form too.</p>
+  {% else %}
+  <p class="lede">{{ session.tutor_name }} has your signature for today. You can close this page.</p>
+  {% endif %}
+  {% endif %}
+</div>
+{% endblock %}

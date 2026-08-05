@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}Sign — {{ session.code }}{% endblock %}
+{% block content %}
+
+<div class="sign-head">
+  <p class="eyebrow">Session {{ session.code }}</p>
+  <h1>Sign for {{ session.tutor_name }}</h1>
+  <p class="lede">
+    {% if tutor_device %}Hand the phone to the student.
+    {% else %}This confirms {{ session.tutor_name }} helped you today. Takes about ten seconds.
+    {% if session.mode == 'remote' %}<br><span class="muted">Recorded as signed remotely.</span>{% endif %}
+    {% endif %}
+  </p>
+</div>
+
+{% if error %}<div class="error">{{ error }}</div>{% endif %}
+
+<form method="post" action="/s/{{ session.code }}" id="sign-form" data-remember="{{ '0' if tutor_device else '1' }}">
+  <input type="hidden" name="token" value="{{ token }}">
+  <input type="hidden" name="strokes" id="strokes">
+  <input type="hidden" name="pad_w" id="pad_w">
+  <input type="hidden" name="pad_h" id="pad_h">
+  <input type="hidden" name="draw_ms" id="draw_ms">
+
+{% set peer = prefill_role|default('student') == 'peer_tutor' %}
+{% if session.kind == 'workshop' %}
+  <label>You are</label>
+  <div class="pills">
+    <input type="radio" id="role-student" name="role" value="student" {{ '' if peer else 'checked' }}>
+    <label for="role-student">A student</label>
+    <input type="radio" id="role-peer" name="role" value="peer_tutor" {{ 'checked' if peer else '' }}>
+    <label for="role-peer">A peer tutor</label>
+  </div>
+{% endif %}
+
+  <div class="field">
+    <label for="student_name">Your full name</label>
+    <input type="text" id="student_name" name="student_name" value="{{ prefill_name|default('') }}"
+           autocomplete="{{ 'off' if tutor_device else 'name' }}" autocapitalize="words" required>
+  </div>
+
+{% if session.kind == 'workshop' %}
+  <div class="field" id="peer-email-field" {{ '' if peer else 'hidden' }}>
+    <label for="email">Your {{ institution }} email</label>
+    <input type="email" id="email" name="email" value="{{ prefill_email|default('') }}"
+           autocomplete="email" autocapitalize="none">
+    <p class="muted" style="margin:6px 0 0">This is how the workshop gets onto your own proof-of-work form.</p>
+  </div>
+{% endif %}
+
+  <label for="pad">Your signature</label>
+  <div class="pad-shell">
+    <canvas class="pad" id="pad" tabindex="0" aria-label="Signature pad. Draw your signature with your finger."></canvas>
+    <div class="pad-line"></div>
+    <div class="pad-hint" id="pad-hint">Draw with your finger</div>
+  </div>
+  <div class="pad-bar">
+    <span class="muted">Signed {{ session.started_at|date }}</span>
+    <button class="linkish" type="button" id="pad-clear">Clear</button>
+  </div>
+
+  <button class="btn accent" type="submit">Confirm signature</button>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/sigpad.js" defer></script>
+<script>
+// The email box only applies to a peer tutor. Hidden inputs are still
+// submitted, so `required` is toggled with it rather than set in the markup —
+// a hidden required field silently blocks submission.
+(function () {
+  var field = document.getElementById('peer-email-field');
+  if (!field) return;
+  var email = document.getElementById('email');
+  var radios = document.querySelectorAll('input[name="role"]');
+
+  function sync() {
+    var peer = document.getElementById('role-peer').checked;
+    field.hidden = !peer;
+    email.required = peer;
+    if (!peer) email.value = '';
+  }
+  Array.prototype.forEach.call(radios, function (r) {
+    r.addEventListener('change', sync);
+  });
+  sync();
+})();
+</script>
+{% endblock %}

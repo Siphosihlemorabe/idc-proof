@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Export — IDC proof of work{% endblock %}
+{% block content %}
+<h1>Export the form</h1>
+<p class="lede">Same four columns as the paper version, with every signature drawn in and the photos attached at the back.</p>
+
+{% for month in months %}
+<div class="card tight">
+  <div class="row">
+    <div class="grow">
+      <div class="name">{{ month.label }}</div>
+      <div class="meta">{{ month.sessions }} session{{ '' if month.sessions == 1 else 's' }} &middot; {{ month.signatures }} signature{{ '' if month.signatures == 1 else 's' }}</div>
+    </div>
+    <a class="btn ghost small" href="/export.pdf?month={{ month.key }}">Download</a>
+  </div>
+</div>
+{% else %}
+<div class="card"><p class="empty">Log a session first — there's nothing to export yet.</p></div>
+{% endfor %}
+
+{% if months %}
+<a class="btn accent" href="/export.pdf" style="margin-top:18px">Download everything</a>
+{% endif %}
+<a class="btn ghost" href="/" style="margin-top:10px">Back to sessions</a>
+{% endblock %}

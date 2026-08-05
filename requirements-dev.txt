@@ -1,0 +1,7 @@
+# Test-only dependencies:
+#   pip install -r requirements-dev.txt
+#
+# starlette's TestClient imports httpx2 rather than the app itself, which is why
+# this isn't in requirements.txt.
+-r requirements.txt
+httpx2>=2.9

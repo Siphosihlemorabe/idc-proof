@@ -1,0 +1,9 @@
+{
+  "name": "IDC proof of work",
+  "short_name": "idc_proof",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f2f2f0",
+  "theme_color": "#f2f2f0",
+  "icons": []
+}

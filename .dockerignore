@@ -1,0 +1,17 @@
+# Keep the build context small and keep local state out of the image.
+.venv/
+data/
+__pycache__/
+*.pyc
+*.pyo
+.git/
+.gitignore
+.claude/
+sample-export.pdf
+*.md
+run.sh
+test_flow.py
+requirements-dev.txt
+Dockerfile
+.dockerignore
+docker-compose.yml

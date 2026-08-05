@@ -1,0 +1,26 @@
+services:
+  idc:
+    build: .
+    image: idc-proof
+    ports:
+      - "8000:8000"
+    environment:
+      # The address students' phones will actually open. Leave it unset and the
+      # QR encodes whatever Host header the tutor's own browser sent, which is
+      # useless to everyone else. Set it to the LAN address for a room, or to a
+      # public one for signing over a call:
+      #   IDC_BASE_URL=http://10.0.0.14:8000 docker compose up
+      IDC_BASE_URL: "${IDC_BASE_URL:-}"
+      IDC_TZ: "${IDC_TZ:-Africa/Johannesburg}"
+      IDC_INSTITUTION: "${IDC_INSTITUTION:-WeThinkCode_}"
+      # Unset means a key is generated into the volume on first boot. Set it to
+      # keep tutors logged in across a volume wipe.
+      IDC_SECRET_KEY: "${IDC_SECRET_KEY:-}"
+    volumes:
+      # A named volume, not a bind mount: SQLite's WAL locking is unreliable on
+      # Docker Desktop's file sharing layer. See the README to swap it.
+      - idc-data:/data
+    restart: unless-stopped
+
+volumes:
+  idc-data:

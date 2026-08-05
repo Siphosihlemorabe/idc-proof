@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Session closed{% endblock %}
+{% block content %}
+<div style="text-align:center;padding-top:40px">
+  <p class="big-check" style="color:var(--warn)">[&times;]</p>
+  <h1>Nothing to sign here</h1>
+  <p class="lede">{{ message }}</p>
+</div>
+{% endblock %}

@@ -1,0 +1,242 @@
+{% extends "base.html" %}
+{% block title %}{{ session.code }} — signing{% endblock %}
+{% block content %}
+
+{% set remote = session.mode == 'remote' %}
+
+<p class="eyebrow" style="margin-top:26px">Session running{% if remote %} &middot; remote{% endif %} &middot; started {{ session.started_at|time }}</p>
+<h1 style="margin-top:0">{{ session.title or ("Workshop" if session.kind == "workshop" else "One-on-one") }}</h1>
+
+{% if remote %}
+<div class="card link-plate">
+  <p class="code">{{ session.code }}<span class="cursor">_</span></p>
+  <p class="code-hint">Send this to whoever you're helping.</p>
+  <div class="copy-row">
+    <input type="text" id="sign-link" value="{{ sign_url }}" readonly aria-label="Signing link">
+    <button class="btn small" type="button" id="copy-link">Copy</button>
+  </div>
+  <p class="copy-note" id="copy-note">Paste it into your call. Signatures here are recorded as remote.</p>
+  {% if not link_travels %}
+  <div class="error" style="margin-top:16px;text-align:left">
+    This address only works on your own network, so the link won't open for
+    anyone else. Restart with <b>IDC_BASE_URL</b> set to an address they can
+    actually reach.
+  </div>
+  {% endif %}
+</div>
+{% else %}
+<div class="card code-plate">
+  <p class="code">{{ session.code }}<span class="cursor">_</span></p>
+  <img class="qr" src="/sessions/{{ session.id }}/qr.png" alt="QR code linking to the signing page" width="210" height="210">
+  <p class="code-hint">Students scan this, or open <b>{{ sign_url }}</b></p>
+</div>
+
+<a class="btn ghost" href="/sessions/{{ session.id }}/sign-here">Sign on my phone instead</a>
+<p class="muted" style="margin-top:8px">For anyone out of data. It gets recorded as signed on your device.</p>
+{% endif %}
+
+<h2>Signed in <span class="muted" id="count">({{ attendees|length }})</span></h2>
+<div class="card tight" id="attendee-list">
+  {% for attendee in attendees %}
+  <div class="row">
+    <div class="grow">
+      <div class="name">{{ attendee.student_name }}</div>
+      <div class="meta">{{ attendee.signed_at|time }}{% if attendee.channel == 'tutor_device' %} &middot; your device{% elif attendee.channel == 'remote' %} &middot; remote{% endif %}</div>
+    </div>
+    <form method="post" action="/sessions/{{ session.id }}/attendees/{{ attendee.id }}/delete" style="margin:0">
+      <button class="linkish" type="submit">Remove</button>
+    </form>
+  </div>
+  {% else %}
+  <p class="empty">Nobody has signed yet. The list updates on its own.</p>
+  {% endfor %}
+</div>
+
+{% if session.kind == 'workshop' %}
+<h2>Peer tutors <span class="muted">({{ peer_tutors|length }})</span></h2>
+<div class="card tight">
+  {% for helper in peer_tutors %}
+  <div class="row">
+    <div class="grow">
+      <div class="name">{{ helper.student_name }}</div>
+      <div class="meta">{{ helper.signed_at|time }} &middot; {{ helper.email }}</div>
+    </div>
+    <form method="post" action="/sessions/{{ session.id }}/attendees/{{ helper.id }}/delete" style="margin:0">
+      <button class="linkish" type="submit">Remove</button>
+    </form>
+  </div>
+  {% else %}
+  <p class="empty">Anyone tutoring alongside you can sign in as a peer tutor — it goes on their form too.</p>
+  {% endfor %}
+</div>
+{% endif %}
+
+<h2>Photos</h2>
+<div class="card">
+  <input type="file" id="photo-input" accept="image/*" capture="environment" hidden>
+  <button class="btn ghost" type="button" id="photo-btn">Take a photo</button>
+  <p class="upload-note" id="photo-note">Wide shot of the session works best. You can add more at any time.</p>
+  <div class="thumbs" id="thumbs">
+    {% for item in media %}
+    <div class="thumb-wrap">
+      <img src="/media/{{ item.filename }}" alt="Session photo taken at {{ item.captured_at|time }}">
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+<h2>Description</h2>
+{# One form, two destinations. "End session" used to sit in a form of its own,
+   which silently threw away anything typed above it. #}
+<form method="post" action="/sessions/{{ session.id }}/description">
+  <div class="card">
+    <div class="field">
+      <label for="title-edit">Topic</label>
+      <input type="text" id="title-edit" name="title" value="{{ session.title }}" placeholder="Recursion, pointers, git rebase…">
+    </div>
+    <div class="field">
+      <label for="description">What you covered</label>
+      <textarea id="description" name="description" placeholder="Walked through why the base case was never hit, traced the call stack on paper, rewrote it together.">{{ session.description }}</textarea>
+      <p class="muted" style="margin:6px 0 0">Leave it for later if you're busy — it'll wait in your drafts.</p>
+    </div>
+    <button class="btn ghost" type="submit">Save and come back later</button>
+  </div>
+
+  {% if end_warning %}
+  <div class="error" style="text-align:left">{{ end_warning }}</div>
+  <button class="btn" type="submit" name="confirm" value="yes"
+          formaction="/sessions/{{ session.id }}/end">End it anyway</button>
+  {% else %}
+  <button class="btn" type="submit" formaction="/sessions/{{ session.id }}/end">End session</button>
+  {% endif %}
+</form>
+<p class="muted" style="margin-top:8px">
+  {% if end_warning %}Whatever you typed above is already saved — nothing is lost either way.
+  {% else %}Ending it stops new signatures and keeps whatever you've written above. The code stops working.{% endif %}
+</p>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  var list = document.getElementById('attendee-list');
+  var count = document.getElementById('count');
+  var sessionId = {{ session.id }};
+  var known = {{ attendees|length }};
+
+  function timeOf(iso) {
+    var d = new Date(iso);
+    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  }
+
+  function render(attendees) {
+    if (attendees.length === known) return;
+    known = attendees.length;
+    count.textContent = '(' + attendees.length + ')';
+    if (!attendees.length) return;
+    list.innerHTML = attendees.map(function (a) {
+      var how = a.channel === 'tutor_device' ? ' &middot; your device'
+              : a.channel === 'remote' ? ' &middot; remote' : '';
+      return '<div class="row"><div class="grow"><div class="name"></div>' +
+             '<div class="meta">' + timeOf(a.signed_at) + how + '</div></div>' +
+             '<form method="post" action="/sessions/' + sessionId + '/attendees/' + a.id +
+             '/delete" style="margin:0"><button class="linkish" type="submit">Remove</button></form></div>';
+    }).join('');
+    // Names are set as text, never as HTML.
+    var nodes = list.querySelectorAll('.name');
+    attendees.forEach(function (a, i) { if (nodes[i]) nodes[i].textContent = a.name; });
+  }
+
+  function poll() {
+    fetch('/api/sessions/' + sessionId + '/attendees', { credentials: 'same-origin' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (data) {
+        // Peer tutors have their own list below; this one is students.
+        if (data) render(data.attendees.filter(function (a) {
+          return a.role !== 'peer_tutor';
+        }));
+      })
+      .catch(function () {});
+  }
+  setInterval(poll, 3000);
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) poll();
+  });
+})();
+
+(function () {
+  var button = document.getElementById('copy-link');
+  var input = document.getElementById('sign-link');
+  var note = document.getElementById('copy-note');
+  if (!button || !input) return;
+
+  var original = note ? note.textContent : '';
+  var manual = 'Press Ctrl/Cmd+C — the link is selected.';
+
+  function flash(message) {
+    if (!note) return;
+    note.textContent = message;
+    setTimeout(function () { note.textContent = original; }, 2800);
+  }
+
+  button.addEventListener('click', function () {
+    input.focus();
+    input.select();
+    input.setSelectionRange(0, input.value.length); // iOS ignores select() alone
+
+    // navigator.clipboard is undefined over plain http on a LAN address, which
+    // is exactly how this app usually runs. Selecting the text is the fallback.
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(input.value).then(function () {
+        flash('Copied. Paste it into your call.');
+      }, function () { flash(manual); });
+      return;
+    }
+    var copied = false;
+    try { copied = document.execCommand('copy'); } catch (e) { /* blocked */ }
+    flash(copied ? 'Copied. Paste it into your call.' : manual);
+  });
+})();
+
+(function () {
+  var input = document.getElementById('photo-input');
+  var button = document.getElementById('photo-btn');
+  var note = document.getElementById('photo-note');
+  var thumbs = document.getElementById('thumbs');
+  if (!input) return;
+
+  button.addEventListener('click', function () { input.click(); });
+
+  input.addEventListener('change', function () {
+    var file = input.files && input.files[0];
+    if (!file) return;
+    var body = new FormData();
+    body.append('photo', file);
+    note.textContent = 'Uploading…';
+    fetch('/sessions/{{ session.id }}/media', {
+      method: 'POST', body: body, credentials: 'same-origin'
+    })
+      .then(function (r) {
+        if (!r.ok) throw new Error('upload failed');
+        return r.json();
+      })
+      .then(function (data) {
+        var wrap = document.createElement('div');
+        wrap.className = 'thumb-wrap';
+        var img = document.createElement('img');
+        img.src = data.url;
+        img.alt = 'Session photo';
+        wrap.appendChild(img);
+        thumbs.appendChild(wrap);
+        note.textContent = 'Saved. Add another whenever.';
+        input.value = '';
+      })
+      .catch(function () {
+        note.textContent = "That photo didn't upload. Check your signal and try again.";
+        input.value = '';
+      });
+  });
+})();
+</script>
+{% endblock %}

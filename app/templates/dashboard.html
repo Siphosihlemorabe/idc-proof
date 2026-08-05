@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}Sessions — IDC proof of work{% endblock %}
+{% block content %}
+
+{% if open_session %}
+<h1>You have a session running</h1>
+<div class="card">
+  <div class="row">
+    <span class="tag live">Live</span>
+    <div class="grow">
+      <div class="name">{{ open_session.title or ("Workshop" if open_session.kind == "workshop" else "One-on-one") }}</div>
+      <div class="meta">Started {{ open_session.started_at|time }}</div>
+    </div>
+  </div>
+  <a class="btn accent" href="/sessions/{{ open_session.id }}" style="margin-top:14px">Open the signing code</a>
+</div>
+{% else %}
+<h1>Start a session</h1>
+<p class="lede">One tap now, and the signatures collect themselves.</p>
+<form method="post" action="/sessions/start" class="card">
+  <div class="pills">
+    <input type="radio" id="kind-one" name="kind" value="one_on_one" checked>
+    <label for="kind-one">One-on-one</label>
+    <input type="radio" id="kind-workshop" name="kind" value="workshop">
+    <label for="kind-workshop">Workshop</label>
+  </div>
+  <div class="pills">
+    <input type="radio" id="mode-room" name="mode" value="in_person" checked>
+    <label for="mode-room">In the room</label>
+    <input type="radio" id="mode-remote" name="mode" value="remote">
+    <label for="mode-remote">Remote call</label>
+  </div>
+  <div class="field">
+    <label for="title">Topic <span class="muted">(optional, you can add it later)</span></label>
+    <input type="text" id="title" name="title" placeholder="Recursion, pointers, git rebase…">
+  </div>
+  <button class="btn accent" type="submit">Start session</button>
+</form>
+{% endif %}
+
+<div class="stat-row">
+  <div class="stat"><b>{{ complete|length + drafts|length }}</b><span>sessions logged</span></div>
+  <div class="stat"><b>{{ signature_total }}</b><span>signatures</span></div>
+  <div class="stat"><b>{{ drafts|length }}</b><span>need a write-up</span></div>
+</div>
+
+{% if drafts %}
+<h2>Waiting on a description</h2>
+<div class="card tight">
+  {% for session in drafts %}
+  <div class="row">
+    <span class="tag draft">Draft</span>
+    <div class="grow">
+      <a class="name" href="/sessions/{{ session.id }}" style="color:inherit;text-decoration:none">
+        {{ session.title or ("Workshop" if session.kind == "workshop" else "One-on-one") }}
+      </a>
+      <div class="meta">{{ session.started_at|datetime }} &middot; {{ session.signatures }} signature{{ '' if session.signatures == 1 else 's' }}{% if session.photos %} &middot; {{ session.photos }} photo{{ '' if session.photos == 1 else 's' }}{% endif %}</div>
+    </div>
+    <a class="btn ghost small" href="/sessions/{{ session.id }}">Finish</a>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<h2>Logged</h2>
+<div class="card tight">
+  {% for session in complete %}
+  <div class="row">
+    <span class="tag done">Done</span>
+    <div class="grow">
+      <a class="name" href="/sessions/{{ session.id }}" style="color:inherit;text-decoration:none">
+        {{ session.title or ("Workshop" if session.kind == "workshop" else "One-on-one") }}
+      </a>
+      <div class="meta">{{ session.started_at|datetime }} &middot; {{ session.signatures }} signature{{ '' if session.signatures == 1 else 's' }}{% if session.photos %} &middot; {{ session.photos }} photo{{ '' if session.photos == 1 else 's' }}{% endif %}</div>
+    </div>
+  </div>
+  {% else %}
+  <p class="empty">Nothing logged yet. Your first session will show up here.</p>
+  {% endfor %}
+</div>
+
+{% if co_tutored %}
+<h2>Co-tutored</h2>
+<p class="muted" style="margin-top:-6px">Workshops someone else ran that you signed into as a peer tutor. They're on your export; the lead tutor owns the write-up.</p>
+<div class="card tight">
+  {% for session in co_tutored %}
+  <div class="row">
+    <span class="tag done">Assisted</span>
+    <div class="grow">
+      <div class="name">{{ session.title or "Workshop" }}</div>
+      <div class="meta">{{ session.started_at|datetime }} &middot; led by {{ session.lead_tutor_name }} &middot; {{ session.signatures }} signature{{ '' if session.signatures == 1 else 's' }}</div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<a class="btn ghost" href="/export" style="margin-top:18px">Export the form</a>
+{% endblock %}

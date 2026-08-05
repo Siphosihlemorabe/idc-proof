@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}{{ session.title or "Session" }} — IDC proof of work{% endblock %}
+{% block content %}
+
+<p class="eyebrow" style="margin-top:26px">{{ session.started_at|date }} &middot; {{ session.started_at|time }}{% if session.ended_at %}–{{ session.ended_at|time }}{% endif %}{% if session.mode == 'remote' %} &middot; remote{% endif %}</p>
+<h1 style="margin-top:0">{{ session.title or ("Workshop" if session.kind == "workshop" else "One-on-one") }}</h1>
+<p class="lede">
+  {% if session.status == 'draft' %}This one still needs a description before it can go on the form.
+  {% else %}Logged and ready to export.{% endif %}
+</p>
+
+<form method="post" action="/sessions/{{ session.id }}/description" class="card">
+  <div class="field">
+    <label for="title-edit">Topic</label>
+    <input type="text" id="title-edit" name="title" value="{{ session.title }}" placeholder="Recursion, pointers, git rebase…">
+  </div>
+  <div class="field">
+    <label for="description">What you covered</label>
+    <textarea id="description" name="description" autofocus placeholder="Walked through why the base case was never hit, traced the call stack on paper, rewrote it together.">{{ session.description }}</textarea>
+  </div>
+  <button class="btn accent" type="submit">Save</button>
+</form>
+
+<h2>Signatures ({{ attendees|length }})</h2>
+<div class="card tight">
+  {% for attendee in attendees %}
+  <div class="row">
+    <div class="grow">
+      <div class="name">{{ attendee.student_name }}</div>
+      <div class="meta">{{ attendee.signed_at|time }}{% if attendee.channel == 'tutor_device' %} &middot; signed on your device{% elif attendee.channel == 'remote' %} &middot; signed remotely{% endif %}</div>
+    </div>
+    <form method="post" action="/sessions/{{ session.id }}/attendees/{{ attendee.id }}/delete" style="margin:0">
+      <button class="linkish" type="submit">Remove</button>
+    </form>
+  </div>
+  {% else %}
+  <p class="empty">No signatures were collected in this session.</p>
+  {% endfor %}
+</div>
+
+{% if peer_tutors %}
+<h2>Peer tutors ({{ peer_tutors|length }})</h2>
+<div class="card tight">
+  {% for helper in peer_tutors %}
+  <div class="row">
+    <div class="grow">
+      <div class="name">{{ helper.student_name }}</div>
+      <div class="meta">{{ helper.signed_at|time }} &middot; {{ helper.email }} &middot; on their form too</div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<h2>Photos</h2>
+<div class="card">
+  {% if media %}
+  <div class="thumbs">
+    {% for item in media %}
+    <div class="thumb-wrap">
+      <img src="/media/{{ item.filename }}" alt="Session photo taken at {{ item.captured_at|time }}">
+      <form method="post" action="/sessions/{{ session.id }}/media/{{ item.id }}/delete" style="margin:0">
+        <button type="submit" aria-label="Delete photo">&times;</button>
+      </form>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="empty">No photos from this session.</p>
+  {% endif %}
+</div>
+
+<a class="btn ghost" href="/" style="margin-top:18px">Back to sessions</a>
+{% endblock %}
